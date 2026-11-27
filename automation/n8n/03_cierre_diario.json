@@ -1,0 +1,160 @@
+{
+  "name": "D'Peñas · Cierre diario de ventas",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 21,
+              "triggerAtMinute": 15
+            }
+          ]
+        }
+      },
+      "id": "b8c80577-5951-4656-bfa5-58e2178d7144",
+      "name": "Todos los días 21:15",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "371fd0f3-bad5-430c-82d4-a94a68574b6c",
+      "name": "Ejecución manual / subflujo",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BACKEND_URL }}/api/automatizacion/n8n/cierre_diario",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Automation-Key",
+              "value": "={{ $env.AUTOMATION_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "d1020214-d45b-4906-b6fe-443f54bd4b64",
+      "name": "FastAPI · cierre_diario",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cef163f4-05e2-459f-89ff-cae8931db250",
+              "name": "resumen",
+              "value": "=📊 Cierre {{ $json.resultado.fecha }}: {{ $json.resultado.resumen }}. Top: {{ $json.resultado.top_platillos.map(p => p.platillo + ' x' + p.cantidad).join(', ') || 'sin ventas' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0d2855b7-170d-41f9-afb6-cc56ef296f2d",
+      "name": "Resumen del día",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.resumen }}",
+        "additionalFields": {}
+      },
+      "id": "eee5848f-d51d-4f1b-a213-898314b5a0a0",
+      "name": "Telegram (opcional)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ],
+      "disabled": true,
+      "notes": "Activar tras crear la credencial del bot de Telegram y definir TELEGRAM_CHAT_ID."
+    }
+  ],
+  "connections": {
+    "Todos los días 21:15": {
+      "main": [
+        [
+          {
+            "node": "FastAPI · cierre_diario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FastAPI · cierre_diario": {
+      "main": [
+        [
+          {
+            "node": "Resumen del día",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumen del día": {
+      "main": [
+        [
+          {
+            "node": "Telegram (opcional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecución manual / subflujo": {
+      "main": [
+        [
+          {
+            "node": "FastAPI · cierre_diario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Lima"
+  },
+  "tags": [],
+  "id": "zNZckbhSFdwfhBrZ"
+}

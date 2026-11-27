@@ -16,36 +16,14 @@ import type {
   TableStatus,
 } from "../types/reservations";
 import { todayISO } from "../utils/format";
-import { generateCode, generateId } from "../utils/id";
 
-const STORAGE_KEY = "cevicheria.reservations.v1";
 
 /** Hora de referencia para medir la ocupación diaria en el calendario. */
 const CALENDAR_REFERENCE_TIME = "20:00";
 
-/** Genera un hash determinista a partir de un string. */
-function hashString(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash);
-}
 
 
 
-/** Lee las reservas persistidas en localStorage. */
-function loadReservations(): Reservation[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as Reservation[]) : [];
-  } catch {
-    return [];
-  }
-}
 
 export function useReservations() {
   const [reservations, setReservations] = useState<Reservation[]>([]);

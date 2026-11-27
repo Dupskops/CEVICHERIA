@@ -1,0 +1,166 @@
+{
+  "name": "D'Peñas · Recomendación diaria del Agente",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "65b3bce9-3a18-43e0-80f0-1f978f44aad1",
+      "name": "Todos los días 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "cb51614b-3f02-4fb8-80b8-389d81914344",
+      "name": "Ejecución manual / subflujo",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BACKEND_URL }}/api/automatizacion/n8n/recomendacion",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Automation-Key",
+              "value": "={{ $env.AUTOMATION_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "5aa25001-665a-42b8-a60c-3a12e629523b",
+      "name": "FastAPI · recomendacion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9666d35a-6fbb-4aa1-b05f-53092722c40b",
+              "name": "mensaje",
+              "value": "={{ $json.resultado.mensaje }}",
+              "type": "string"
+            },
+            {
+              "id": "c4bf7da5-fe17-4e85-98a3-085e177c1cf2",
+              "name": "plato_estrella",
+              "value": "={{ $json.resultado.estrella.nombre }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0adf2c43-ce62-4c0d-b5ca-6160277f9811",
+      "name": "Mensaje del combo del día",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.mensaje }}",
+        "additionalFields": {}
+      },
+      "id": "1d27a126-c30a-4ef6-a67c-6d7184cb2e8b",
+      "name": "Telegram (opcional)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ],
+      "disabled": true,
+      "notes": "Activar tras crear la credencial del bot de Telegram y definir TELEGRAM_CHAT_ID."
+    }
+  ],
+  "connections": {
+    "Todos los días 10:00": {
+      "main": [
+        [
+          {
+            "node": "FastAPI · recomendacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FastAPI · recomendacion": {
+      "main": [
+        [
+          {
+            "node": "Mensaje del combo del día",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje del combo del día": {
+      "main": [
+        [
+          {
+            "node": "Telegram (opcional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecución manual / subflujo": {
+      "main": [
+        [
+          {
+            "node": "FastAPI · recomendacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Lima"
+  },
+  "tags": [],
+  "id": "JnUDPUrL76fOseFG"
+}

@@ -27,6 +27,23 @@ class Settings(BaseSettings):
 
     # --- CORS ---
     CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
+    # Permite orígenes de la red local (celular conectado a la misma WiFi que la PC)
+    CORS_ORIGIN_REGEX: str = (
+        r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}"
+        r"|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$"
+    )
+
+    # --- IoT / QR ---
+    # URL pública del frontend que se codifica en los QR de las mesas.
+    # Ej. local: http://192.168.1.50:5173  |  Producción: https://cevicheria-dpenas.vercel.app
+    FRONTEND_PUBLIC_URL: str = ""
+
+    # --- Automatización RPA (n8n) ---
+    # Clave compartida que n8n envía en la cabecera X-Automation-Key.
+    # Si está vacía, los endpoints de automatización responden 503.
+    AUTOMATION_API_KEY: str = ""
+    # Minutos de tolerancia antes de marcar una reserva como "no_asistio".
+    NO_SHOW_TOLERANCIA_MIN: int = 15
 
     model_config = {
         "env_file": ".env",

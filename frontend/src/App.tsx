@@ -1,18 +1,23 @@
 /**
  * App.tsx — Componente raíz de la aplicación.
- * Integra los módulos de Reservas, Ventas y el widget del chatbot
+ * Integra los módulos de Reservas, Ventas, IoT QR y el widget del chatbot
  * de la Cevichería D'Peñas, con navegación accesible.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import ChatWidget from "./components/chatbot/ChatWidget";
 import AppHeader, { type ModuleId } from "./components/layout/AppHeader";
 import ReservationsModule from "./components/reservations/ReservationsModule";
 import SalesModule from "./components/sales/SalesModule";
+import QRTableManager from "./components/iot/QRTableManager";
+import MesaPublica from "./components/iot/MesaPublica";
+import AgentModule from "./components/agent/AgentModule";
 
 import LoginScreen from "./components/auth/LoginScreen";
 import UsersModule from "./components/users/UsersModule";
 import DishesModule from "./components/dishes/DishesModule";
+// El metaverso (Three.js) se carga bajo demanda para no aumentar el bundle inicial
+const MetaversoModule = lazy(() => import("./components/metaverso/MetaversoModule"));
 import { getCurrentUser } from "./services/managementApi";
 import type { AuthUser } from "./types/management";
 
@@ -36,6 +41,18 @@ function HomePage({ onNavigate, user }: { onNavigate: (module: ModuleId) => void
       desc: "Mantén actualizado el catálogo de platillos.",
       module: "platillos" as ModuleId,
     },
+    {
+      icon: "🤖",
+      title: "Agente IA",
+      desc: "Recomienda platos con datos reales y automatiza tareas con n8n.",
+      module: "agente" as ModuleId,
+    },
+    {
+      icon: "🌐",
+      title: "Metaverso",
+      desc: "Recorre el local en 3D, reserva con tu avatar y capacita al personal.",
+      module: "metaverso" as ModuleId,
+    },
     ...(user.role === "admin"
       ? [
           {
@@ -43,6 +60,12 @@ function HomePage({ onNavigate, user }: { onNavigate: (module: ModuleId) => void
             title: "Usuarios",
             desc: "Administración de usuarios y permisos del sistema.",
             module: "usuarios" as ModuleId,
+          },
+          {
+            icon: "📡",
+            title: "IoT QR",
+            desc: "Códigos QR para mesas. Los clientes escanean y reservan.",
+            module: "iot" as ModuleId,
           },
         ]
       : []),
@@ -95,20 +118,42 @@ function HomePage({ onNavigate, user }: { onNavigate: (module: ModuleId) => void
 function App() {
   const [module, setModule] = useState<ModuleId>("inicio");
   const [user, setUser] = useState<AuthUser | null>(null);
+
+  // ============================================================
+  // IoT: Detectar parámetro ?mesa= en la URL
+  // Si un cliente escanea el QR, llega con ?mesa=M-01 (por ejemplo)
+  // y se muestra la página pública SIN login.
+  // ============================================================
+  const [mesaPublicaId, setMesaPublicaId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mesa = params.get("mesa");
+    if (mesa) {
+      setMesaPublicaId(mesa);
+    }
+  }, []);
   
   useEffect(() => {
+    // No intentar auth si estamos en la vista pública del QR
+    if (mesaPublicaId) return;
     const token = localStorage.getItem("cevicheria_token");
     if (token) {
       getCurrentUser()
         .then(setUser)
         .catch(() => localStorage.removeItem("cevicheria_token"));
     }
-  }, []);
+  }, [mesaPublicaId]);
   
   const handleLogout = () => {
     localStorage.removeItem("cevicheria_token");
     setUser(null);
   };
+
+  // Si es la vista pública del QR (cliente escaneó), mostrar MesaPublica
+  if (mesaPublicaId) {
+    return <MesaPublica mesaId={mesaPublicaId} />;
+  }
 
   if (!user) {
     return <LoginScreen onLogin={setUser} />;
@@ -124,6 +169,13 @@ function App() {
         {module === "ventas" && <SalesModule />}
         {module === "usuarios" && user.role === "admin" && <UsersModule />}
         {module === "platillos" && <DishesModule />}
+        {module === "iot" && user.role === "admin" && <QRTableManager />}
+        {module === "agente" && <AgentModule user={user} />}
+        {module === "metaverso" && (
+          <Suspense fallback={<p className="text-center py-20 text-slate-500">🌐 Cargando el Metaverso D'Peñas…</p>}>
+            <MetaversoModule />
+          </Suspense>
+        )}
       </main>
 
       {/* Widget del chatbot */}

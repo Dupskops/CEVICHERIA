@@ -35,7 +35,8 @@ class UserOut(UserBase):
     class Config:
         from_attributes = True
 
-@router.get("/", response_model=list[UserOut])
+@router.get("", response_model=list[UserOut])
+@router.get("/", response_model=list[UserOut], include_in_schema=False)
 def listar_usuarios(db: Session = Depends(get_db)):
     usuarios_db = db.query(Usuario).all()
     # Transformar para que coincida con el frontend (name, email) en vez de (usuario, clave)
@@ -51,7 +52,8 @@ def listar_usuarios(db: Session = Depends(get_db)):
         })
     return result
 
-@router.post("/", response_model=UserOut)
+@router.post("", response_model=UserOut)
+@router.post("/", response_model=UserOut, include_in_schema=False)
 def crear_usuario(payload: UserCreate, db: Session = Depends(get_db)):
     nuevo_usuario = Usuario(
         usuario=payload.name,

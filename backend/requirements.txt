@@ -20,6 +20,10 @@ python-dotenv==1.0.1
 # --- Reportes PDF ---
 reportlab==4.2.5
 
+# --- IoT: Generación de QR ---
+qrcode==8.2
+Pillow>=9.1.0
+
 # --- Migraciones ---
 alembic==1.13.3
 

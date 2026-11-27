@@ -1,8 +1,10 @@
 # ============================================================
 # Docker Compose DEV — Cevichería D'Peñas
 # ============================================================
-# Levanta backend (FastAPI) y frontend (React + Vite) en desarrollo.
-# Uso: docker-compose up --build
+# Levanta backend (FastAPI), frontend (React + Vite) y n8n (RPA) en desarrollo.
+# Uso: docker compose --env-file backend/.env up --build
+# Solo n8n (backend corriendo con uvicorn en la PC):
+#   docker compose --env-file backend/.env up n8n
 # ============================================================
 
 services:
@@ -45,3 +47,30 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+  # --- n8n: automatización RPA (no-show, recomendación diaria, cierre) ---
+  # Panel: http://localhost:5678  ·  Importar los flujos de automation/n8n/
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: cevicheria-n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=America/Lima
+      - TZ=America/Lima
+      # El backend corre en la PC (uvicorn) o en el contenedor "backend"
+      - BACKEND_URL=${N8N_BACKEND_URL:-http://host.docker.internal:8000}
+      # Misma clave que AUTOMATION_API_KEY del backend (se lee de backend/.env con --env-file)
+      - AUTOMATION_API_KEY=${AUTOMATION_API_KEY:?Define AUTOMATION_API_KEY en backend/.env}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      # Permite leer $env.BACKEND_URL y $env.AUTOMATION_API_KEY en los nodos
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./automation/n8n:/flujos:ro
+    restart: unless-stopped
+
+volumes:
+  n8n_data:

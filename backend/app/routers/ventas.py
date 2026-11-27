@@ -1,4 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+import httpx
+import base64
+from app.services.report_service import generar_comprobante_venta, generar_reporte_acumulado
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.auth import oauth2_scheme
@@ -46,6 +50,18 @@ class VentaOut(BaseModel):
     class Config:
         from_attributes = True
 
+def upload_pdf_to_drive(pdf_bytes: bytes, filename: str):
+    try:
+        b64 = base64.b64encode(pdf_bytes).decode('utf-8')
+        payload = {
+            "fileBase64": b64,
+            "filename": filename
+        }
+        url = "https://script.google.com/macros/s/AKfycbxk3Ir7Iv15U13IKd_O0DXwdcudKJ5p5inglepBcRm1FZAUhAbbeS_X-bNXEsPYt2YIgw/exec"
+        httpx.post(url, json=payload, follow_redirects=True, timeout=30.0)
+    except Exception as e:
+        print(f"Error subiendo a Drive: {e}")
+
 @router.get("", response_model=list[VentaOut])
 def listar_ventas(db: Session = Depends(get_db)):
     return db.query(Venta).all()
@@ -53,6 +69,7 @@ def listar_ventas(db: Session = Depends(get_db)):
 @router.post("", response_model=VentaOut)
 def crear_venta(
     payload: VentaBase,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db), 
     token: str = Depends(oauth2_scheme)
 ):
@@ -113,6 +130,21 @@ def crear_venta(
     # Un solo commit gigante al final = Ultra Rápido
     db.commit()
     db.refresh(nueva_venta)
+    
+    # Automatización: Reporte acumulado global cada 10 productos
+    try:
+        # Calcular total de productos vendidos hasta el momento
+        total_productos = db.query(func.sum(DetalleVenta.cantidad)).scalar() or 0
+        cantidad_nueva = sum(det.cantidad for det in payload.detalles)
+        total_antes = total_productos - cantidad_nueva
+        
+        # Si al sumar la cantidad nueva, cruzamos un múltiplo de 10
+        if (total_antes // 10) < (total_productos // 10):
+            pdf_bytes = generar_reporte_acumulado(db)
+            filename = f"reporte_acumulado_{total_productos}_productos.pdf"
+            background_tasks.add_task(upload_pdf_to_drive, pdf_bytes, filename)
+    except Exception as e:
+        print(f"Error generando PDF acumulado para Drive: {e}")
     
     return nueva_venta
 

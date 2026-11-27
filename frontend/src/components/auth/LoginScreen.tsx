@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { type FormEvent, useState } from "react";
 import type { AuthUser } from "../../types/management";
 import { login } from "../../services/managementApi";
 

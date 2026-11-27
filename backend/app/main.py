@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routers import chatbot, reports, platillos, usuarios, reservas, ventas
+from app.routers import chatbot, reports, platillos, usuarios, reservas, ventas, qr_mesas, agente, automatizacion
 
 settings = get_settings()
 
@@ -33,6 +33,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX or None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -47,6 +48,9 @@ app.include_router(platillos.router)
 app.include_router(usuarios.router)
 app.include_router(reservas.router)
 app.include_router(ventas.router)
+app.include_router(qr_mesas.router)
+app.include_router(agente.router)
+app.include_router(automatizacion.router)
 
 
 # ============================================================

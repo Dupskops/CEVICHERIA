@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, FormEvent } from "react";
+import { useEffect, useState, useMemo, type FormEvent } from "react";
 import type { UserRecord, UserPayload, UserRole } from "../../types/management";
 import { listUsers, createUser, updateUser, deleteUser } from "../../services/managementApi";
 

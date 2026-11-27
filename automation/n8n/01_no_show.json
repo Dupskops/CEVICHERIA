@@ -1,0 +1,175 @@
+{
+  "name": "D'Peñas · Liberar mesas por inasistencia (no-show)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "c4a8cd7f-77df-4149-972b-414206df72af",
+      "name": "Cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "252d87df-be4b-465e-b4ba-3d771a7c1c51",
+      "name": "Ejecución manual / subflujo",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.BACKEND_URL }}/api/automatizacion/n8n/no_show",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Automation-Key",
+              "value": "={{ $env.AUTOMATION_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "2b2d05dc-4768-4eae-a128-72e3f90e4a84",
+      "name": "FastAPI · no_show",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b86fad23-6c43-4140-966a-86e1a8958a27",
+              "leftValue": "={{ $json.resultado.liberadas.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0d814403-5ee6-4958-8850-2716978ce341",
+      "name": "¿Se liberaron mesas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9f4aea2a-0f9d-43ee-a165-e2c9d3dfb179",
+              "name": "aviso",
+              "value": "=🔔 Mesas liberadas por inasistencia: {{ $json.resultado.liberadas.map(r => r.mesa + ' (' + r.nombre + ')').join(', ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "84223d96-35d4-4138-93b5-e4b8aeec2aeb",
+      "name": "Aviso al personal",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Cada minuto": {
+      "main": [
+        [
+          {
+            "node": "FastAPI · no_show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FastAPI · no_show": {
+      "main": [
+        [
+          {
+            "node": "¿Se liberaron mesas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Se liberaron mesas?": {
+      "main": [
+        [
+          {
+            "node": "Aviso al personal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Ejecución manual / subflujo": {
+      "main": [
+        [
+          {
+            "node": "FastAPI · no_show",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Lima"
+  },
+  "tags": [],
+  "id": "XIjLcfoNmTm1RNdM"
+}

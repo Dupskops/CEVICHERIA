@@ -26,7 +26,8 @@ class DishOut(DishBase):
     class Config:
         from_attributes = True
 
-@router.get("/", response_model=list[DishOut])
+@router.get("", response_model=list[DishOut])
+@router.get("/", response_model=list[DishOut], include_in_schema=False)
 def listar_platillos(db: Session = Depends(get_db)):
     platillos_db = db.query(Platillo).all()
     result = []
@@ -43,7 +44,8 @@ def listar_platillos(db: Session = Depends(get_db)):
         })
     return result
 
-@router.post("/", response_model=DishOut)
+@router.post("", response_model=DishOut)
+@router.post("/", response_model=DishOut, include_in_schema=False)
 async def crear_platillo(
     payload: DishBase,
     db: Session = Depends(get_db), 

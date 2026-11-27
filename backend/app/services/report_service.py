@@ -19,6 +19,9 @@ from reportlab.platypus import (
     Spacer,
     HRFlowable,
 )
+from sqlalchemy.orm import Session
+from sqlalchemy import func
+from app.models.models import DetalleVenta, Platillo
 
 # ============================================================
 # Constantes del restaurante
@@ -86,6 +89,66 @@ def _get_styles() -> dict[str, ParagraphStyle]:
         ),
     }
 
+# ============================================================
+# Reporte Acumulado Global - Google Drive
+# ============================================================
+def generar_reporte_acumulado(db: Session) -> bytes:
+    buffer = io.BytesIO()
+    styles = _get_styles()
+
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, rightMargin=20*mm, leftMargin=20*mm, topMargin=25*mm, bottomMargin=20*mm
+    )
+    elements = []
+
+    elements.append(Paragraph(RESTAURANTE_NOMBRE, styles["title"]))
+    elements.append(Paragraph("Reporte de Ventas Acumulado", styles["section"]))
+    elements.append(Paragraph("Resumen de productos vendidos y montos acumulados.", styles["subtitle"]))
+    elements.append(Spacer(1, 12))
+
+    resultados = (
+        db.query(
+            Platillo.nombre,
+            func.sum(DetalleVenta.cantidad).label("total_cantidad"),
+            func.sum(DetalleVenta.subtotal).label("total_dinero")
+        )
+        .join(DetalleVenta, Platillo.idPlatillo == DetalleVenta.Platillos_idPlatillo)
+        .group_by(Platillo.idPlatillo)
+        .order_by(func.sum(DetalleVenta.cantidad).desc())
+        .all()
+    )
+
+    header_row = ["Platillo / Producto", "Cantidad Total", "Ingreso Acumulado (S/)"]
+    data_rows = [header_row]
+    
+    total_general = Decimal("0.00")
+    for row in resultados:
+        platillo_nombre = row[0]
+        cant = row[1]
+        ingreso = Decimal(str(row[2] or 0))
+        total_general += ingreso
+        data_rows.append([platillo_nombre, str(cant), f"{ingreso:.2f}"])
+
+    item_table = Table(data_rows, colWidths=[250, 100, 140])
+    item_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0369a1")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+        ("ALIGN", (1, 0), (-1, -1), "CENTER"),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f0f9ff")]),
+    ]))
+    
+    elements.append(item_table)
+    elements.append(Spacer(1, 20))
+    
+    total_style = ParagraphStyle("Total", parent=styles["section"], alignment=2)
+    elements.append(Paragraph(f"TOTAL GENERAL: S/ {total_general:.2f}", total_style))
+
+    doc.build(elements)
+    return buffer.getvalue()
+
 
 # ============================================================
 # Comprobante de Venta — PDF A4
@@ -118,8 +181,7 @@ def generar_comprobante_venta(venta) -> bytes:
     elements.append(Spacer(1, 8))
 
     # --- Datos del comprobante ---
-    # CORRECCIÓN: Concatenamos los campos separados de fecha y hora
-    fecha_str = f"{venta.fecha.strftime('%d/%m/%Y')} {venta.hora.strftime('%H:%M')}" if venta.fecha and venta.hora else ""
+    fecha_str = f"{venta.fecha.strftime('%d/%m/%Y')} {venta.hora.strftime('%H:%M')}" if venta.fecha and hasattr(venta, 'hora') and venta.hora else venta.fecha.strftime('%d/%m/%Y %H:%M') if venta.fecha else ""
     
     doc_info = [
         ["Comprobante N.°:", str(venta.numero)],
@@ -128,7 +190,6 @@ def generar_comprobante_venta(venta) -> bytes:
     ]
     if venta.cliente_nombre:
         doc_info.append(["Cliente:", venta.cliente_nombre])
-    # CORRECCIÓN: Usamos rucDni en lugar de cliente_documento
     if venta.rucDni:
         doc_info.append(["Documento:", venta.rucDni])
 
@@ -154,7 +215,7 @@ def generar_comprobante_venta(venta) -> bytes:
         data_rows.append(
             [
                 str(i),
-                det.platillo.nombre, # CORRECCIÓN: Navegación por la relación al modelo Platillo
+                det.platillo.nombre, 
                 str(det.cantidad),
                 f"{Decimal(det.precio_unitario):.2f}",
                 f"{Decimal(det.subtotal):.2f}",
@@ -257,8 +318,7 @@ def generar_ticket_comanda(venta) -> bytes:
     elements.append(Spacer(1, 4))
 
     # --- Datos de venta ---
-    # CORRECCIÓN: Concatenamos los campos separados de fecha y hora
-    fecha_str = f"{venta.fecha.strftime('%d/%m/%Y')} {venta.hora.strftime('%H:%M')}" if venta.fecha and venta.hora else ""
+    fecha_str = f"{venta.fecha.strftime('%d/%m/%Y')} {venta.hora.strftime('%H:%M')}" if venta.fecha and hasattr(venta, 'hora') and venta.hora else venta.fecha.strftime('%d/%m/%Y %H:%M') if venta.fecha else ""
     
     elements.append(Paragraph(f"Comprobante: {venta.numero}", ticket_style))
     elements.append(Paragraph(f"Fecha: {fecha_str}", ticket_small))
@@ -274,7 +334,7 @@ def generar_ticket_comanda(venta) -> bytes:
         price_str = f"S/{Decimal(det.subtotal):.2f}"
         row_data = [
             [
-                Paragraph(f"{qty_str} {det.platillo.nombre}", ticket_style), # CORRECCIÓN: Relación Platillo
+                Paragraph(f"{qty_str} {det.platillo.nombre}", ticket_style), 
                 Paragraph(price_str, ticket_right),
             ]
         ]

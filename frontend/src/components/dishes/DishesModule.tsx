@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, FormEvent } from "react";
+import { useEffect, useState, useMemo, type FormEvent } from "react";
 import type { DishRecord, DishPayload } from "../../types/management";
 import { listDishes, createDish, updateDish, deleteDish } from "../../services/managementApi";
 

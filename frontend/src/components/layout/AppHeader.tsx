@@ -4,7 +4,7 @@
  */
 import type { AuthUser } from "../../types/management";
 
-export type ModuleId = "inicio" | "reservas" | "ventas" | "usuarios" | "platillos";
+export type ModuleId = "inicio" | "reservas" | "ventas" | "usuarios" | "platillos" | "iot" | "metaverso" | "agente";
 
 interface AppHeaderProps {
   active: ModuleId;
@@ -19,7 +19,12 @@ export default function AppHeader({ active, onNavigate, user, onLogout }: AppHea
     { id: "reservas" as ModuleId, label: "Reservas", icon: "📋" },
     { id: "ventas" as ModuleId, label: "Ventas", icon: "💰" },
     { id: "platillos" as ModuleId, label: "Platillos", icon: "🐟" },
-    ...(user?.role === "admin" ? [{ id: "usuarios" as ModuleId, label: "Usuarios", icon: "👥" }] : []),
+    { id: "agente" as ModuleId, label: "Agente IA", icon: "🤖" },
+    { id: "metaverso" as ModuleId, label: "Metaverso", icon: "🌐" },
+    ...(user?.role === "admin" ? [
+      { id: "usuarios" as ModuleId, label: "Usuarios", icon: "👥" },
+      { id: "iot" as ModuleId, label: "IoT QR", icon: "📡" },
+    ] : []),
   ];
 
   return (
