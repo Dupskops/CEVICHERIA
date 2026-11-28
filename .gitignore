@@ -46,3 +46,6 @@ Thumbs.db
 .pytest_cache/
 htmlcov/
 .coverage
+
+# Entregables del curso (se entregan aparte, no van al repositorio)
+Proyecto_Final/
